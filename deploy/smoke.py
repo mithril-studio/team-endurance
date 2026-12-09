@@ -40,7 +40,7 @@ for path in ['/api/dashboard','/api/chat','/mcp']:
 print('PASS private data and MCP reject anonymous requests')
 status,_=request('/api/internal/job',{'kind':'morning','key':'unauthorized-smoke'},anonymous=True)
 assert status in (401,403),f'Internal job guard: {status}'
-status,_=request('/api/login',{'password':values['APP_PASSWORD']})
+status,_=request('/api/login',{'email':values['ADMIN_EMAIL'],'password':values['APP_PASSWORD']})
 assert status==200,f'Login: {status}'
 print('PASS login creates session')
 status,data=request('/api/dashboard?oldest='+str(date.today()-timedelta(days=365))+'&newest='+str(date.today()+timedelta(days=30)))

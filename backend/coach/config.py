@@ -9,6 +9,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", case_sensitive=False)
     database_url: SecretStr = SecretStr("postgresql://localhost/team_endurance")
     app_password: SecretStr = SecretStr("")
+    admin_email: str = ""
+    signup_invite_code: SecretStr = SecretStr("")
     app_origin: str = "https://localhost:8000"
     api_auth_token: SecretStr = SecretStr("")
     mcp_auth_token: SecretStr = SecretStr("")

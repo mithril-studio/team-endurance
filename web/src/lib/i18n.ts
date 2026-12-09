@@ -139,11 +139,29 @@ export const en = {
     title: "Show up with a plan.",
     description:
       "One clear view of your training, recovery, and the work ahead.",
+    email: "Email",
+    emailPlaceholder: "you@example.com",
+    emailRequired: "Enter your email address.",
     password: "Workspace password",
     placeholder: "Enter your password",
+    passwordShort: "Choose a password of at least 12 characters.",
+    inviteCode: "Invite code",
+    invitePlaceholder: "Enter your invite code",
+    inviteRequired: "Enter your invite code.",
+    inviteInvalid:
+      "That invite code didn’t work, or sign-up is closed. Check the code and try again.",
+    emailTaken: "An account with that email already exists. Try signing in.",
+    signupInvalid:
+      "Check your email address and use a password of at least 12 characters.",
+    signupTitle: "Create your account.",
+    signupSubmit: "Create account",
+    noAccount: "Have an invite code?",
+    signupLink: "Create an account",
+    haveAccount: "Already have an account?",
+    signInLink: "Sign in",
     submit: "Enter your workspace",
     submitting: "Signing in…",
-    invalid: "That password didn’t work. Please try again.",
+    invalid: "That email or password didn’t work. Please try again.",
     cookieMissing:
       "Your password was accepted, but no session cookie reached the server (COOKIE_MISSING). Allow cookies for this site and open it in a regular browser tab, not an embedded preview.",
     cookieRejected:

@@ -29,6 +29,7 @@ from coach.models import (
     DateRange,
     JobInput,
     LoginInput,
+    SignupInput,
 )
 from coach.sessions import SessionInput, combined_activities
 from coach.tools import ToolError, ToolService
@@ -60,6 +61,7 @@ def create_app(settings=None, *, store=None, source=None):
         if owns_store:
             await db.open()
         await db.migrate()
+        await auth.bootstrap_admin()
         task = None
         try:
             async with mcp.router.lifespan_context(mcp):
@@ -138,30 +140,27 @@ def create_app(settings=None, *, store=None, source=None):
     @app.get("/api/session")
     async def session(request: Request):
         token = request.state.session_token
-        authenticated = await auth.session_valid(token)
+        user = await auth.session_user(token)
         # Status only: never log cookie values, credentials, or request headers.
         logging.getLogger("uvicorn.error").info(
             "Browser session check: %s",
-            "valid" if authenticated else "unknown-session" if token else "missing-cookie",
+            "valid" if user else "unknown-session" if token else "missing-cookie",
         )
-        return {"authenticated": authenticated, "cookie_received": bool(token)}
+        return {
+            "authenticated": bool(user),
+            "cookie_received": bool(token),
+            "user": user
+            and {"id": user["id"], "email": user["email"], "is_admin": user["is_admin"]},
+        }
 
-    @app.post("/api/login")
-    async def login(body: LoginInput, request: Request):
-        try:
-            token = await auth.login(
-                body.password, request.state.session_token, rate_key=request.state.login_bucket
-            )
-        except LoginRateLimited as exc:
-            return JSONResponse(
-                {
-                    "detail": "Too many incorrect password attempts. Please wait before trying again."
-                },
-                status_code=429,
-                headers={"Retry-After": str(exc.retry_after)},
-            )
-        if token is None:
-            raise ToolError("Invalid password", 401)
+    def rate_limited(exc):
+        return JSONResponse(
+            {"detail": "Too many incorrect attempts. Please wait before trying again."},
+            status_code=429,
+            headers={"Retry-After": str(exc.retry_after)},
+        )
+
+    def session_cookie(token):
         response = JSONResponse({"authenticated": True})
         response.set_cookie(
             COOKIE,
@@ -172,6 +171,43 @@ def create_app(settings=None, *, store=None, source=None):
             samesite="strict",
             path="/",
         )
+        return response
+
+    @app.post("/api/login")
+    async def login(body: LoginInput, request: Request):
+        try:
+            token = await auth.login(
+                body.email,
+                body.password,
+                request.state.session_token,
+                rate_key=request.state.login_bucket,
+            )
+        except LoginRateLimited as exc:
+            return rate_limited(exc)
+        if token is None:
+            raise ToolError("Invalid email or password", 401)
+        return session_cookie(token)
+
+    @app.post("/api/signup")
+    async def signup(body: SignupInput, request: Request):
+        if not cfg.signup_invite_code.get_secret_value():
+            raise ToolError("Sign-up is closed", 403)
+        try:
+            token, reason = await auth.signup(
+                body.email,
+                body.password,
+                body.invite_code,
+                request.state.session_token,
+                rate_key=request.state.login_bucket,
+            )
+        except LoginRateLimited as exc:
+            return rate_limited(exc)
+        if reason == "invite":
+            raise ToolError("Invalid invite code", 403)
+        if reason == "duplicate":
+            raise ToolError("An account with this email already exists", 409)
+        response = session_cookie(token)
+        response.status_code = 201
         return response
 
     @app.post("/api/logout")

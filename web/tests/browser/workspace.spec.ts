@@ -168,11 +168,13 @@ test("session guard, failed login, successful login, and logout", async ({
   expect(dashboardCalls).toBe(0);
   await accessible(page);
   await page.screenshot({ path: "artifacts/login-desktop.png" });
+  await page.getByLabel("Email").fill("athlete@example.com");
   await page.getByLabel("Workspace password").fill("bad");
   await page.getByRole("button", { name: "Enter your workspace" }).click();
   await expect(page.locator(".error-notice")).toContainText(
-    "That password didn’t work",
+    "That email or password didn’t work",
   );
+  await page.getByLabel("Email").fill("athlete@example.com");
   await page.getByLabel("Workspace password").fill("fixture-password");
   await page.getByRole("button", { name: "Enter your workspace" }).click();
   await expect(
@@ -184,6 +186,7 @@ test("session guard, failed login, successful login, and logout", async ({
   await expect(
     page.getByRole("heading", { name: "Show up with a plan." }),
   ).toBeVisible();
+  await page.getByLabel("Email").fill("athlete@example.com");
   await page.getByLabel("Workspace password").fill("fixture-password");
   await page.getByRole("button", { name: "Enter your workspace" }).click();
   await expect(
@@ -655,4 +658,34 @@ test("calendar keeps visible sessions mounted while refreshing the same range", 
   } finally {
     release();
   }
+});
+
+test("sign-up page asks for email, password and invite code", async ({
+  page,
+}) => {
+  let body: Record<string, string> = {};
+  let authenticated = false;
+  await mock(page);
+  await page.route("**/api/session", (r) =>
+    r.fulfill({ json: { authenticated } }),
+  );
+  await page.route("**/api/dashboard?**", (r) => r.fulfill({ json: empty }));
+  await page.route("**/api/signup", (r) => {
+    body = r.request().postDataJSON();
+    authenticated = true;
+    return r.fulfill({ status: 201, json: { authenticated: true } });
+  });
+  await page.goto("/signup");
+  await page.getByLabel("Email").fill("new@example.com");
+  await page.getByLabel("Workspace password").fill("a-long-password");
+  await page.getByLabel("Invite code").fill("let-me-in");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Overview", exact: true }),
+  ).toBeVisible();
+  expect(body).toEqual({
+    email: "new@example.com",
+    password: "a-long-password",
+    invite_code: "let-me-in",
+  });
 });

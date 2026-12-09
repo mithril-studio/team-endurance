@@ -21,7 +21,7 @@ async def test_scores_save_read_clear_and_survive_sync(web):  # noqa: F811
     assert (await client.post(path, json=values)).status_code == 401
     await client.post(
         "/api/login",
-        json={"password": "correct-password"},
+        json={"email": "admin@coach.test", "password": "correct-password"},
         headers={"Origin": "https://coach.test"},
     )
     assert (await client.post(path, json=values)).status_code == 403

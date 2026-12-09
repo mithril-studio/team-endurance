@@ -13,6 +13,8 @@ async def web(store):
     cfg = Settings(
         _env_file=None,
         app_password="correct-password",
+        admin_email="admin@coach.test",
+        signup_invite_code="let-me-in-please",
         app_origin="https://coach.test",
         api_auth_token="api-secret",
         mcp_auth_token="mcp-secret",
@@ -44,6 +46,7 @@ async def test_api_guards_and_token_scope_separation(web):
     assert (await c.get("/api/session")).json() == {
         "authenticated": False,
         "cookie_received": False,
+        "user": None,
     }
     assert (await c.get("/api/dashboard")).status_code == 401
     for path, wrong, _right in [
@@ -65,27 +68,33 @@ async def test_api_guards_and_token_scope_separation(web):
 
 async def test_login_cookie_origin_logout_and_no_secrets_in_validation(web):
     c, _ = web
-    assert (await c.post("/api/login", json={"password": "correct-password"})).status_code == 403
+    assert (
+        await c.post(
+            "/api/login", json={"email": "admin@coach.test", "password": "correct-password"}
+        )
+    ).status_code == 403
     assert (
         await c.post(
             "/api/login",
             headers={"Origin": "https://evil.test"},
-            json={"password": "correct-password"},
+            json={"email": "admin@coach.test", "password": "correct-password"},
         )
     ).status_code == 403
     r = await c.post(
         "/api/login",
         headers={"Origin": "https://coach.test"},
-        json={"password": "correct-password"},
+        json={"email": "admin@coach.test", "password": "correct-password"},
     )
     cookie = r.headers["set-cookie"].lower()
     assert all(v in cookie for v in ("secure", "httponly", "samesite=strict"))
-    assert (await c.get("/api/session")).json() == {"authenticated": True, "cookie_received": True}
+    session = (await c.get("/api/session")).json()
+    assert session["authenticated"] and session["cookie_received"]
+    assert session["user"]["email"] == "admin@coach.test" and session["user"]["is_admin"]
     assert (await c.post("/api/sync")).status_code == 403
     r = await c.post(
         "/api/login",
         headers={"Origin": "https://coach.test"},
-        json={"password": "secret", "extra": "credential"},
+        json={"email": "admin@coach.test", "password": "secret", "extra": "credential"},
     )
     assert r.status_code == 422 and "credential" not in r.text and "secret" not in r.text
     assert (
@@ -100,7 +109,7 @@ async def test_session_survives_unrelated_browser_cookies(web, split_headers):
     response = await c.post(
         "/api/login",
         headers={"Origin": "https://coach.test"},
-        json={"password": "correct-password"},
+        json={"email": "admin@coach.test", "password": "correct-password"},
     )
     session = response.headers["set-cookie"].split(";", 1)[0]
     # A parent-domain cookie may contain a raw JSON value accepted by browsers.
@@ -119,6 +128,7 @@ async def test_session_survives_unrelated_browser_cookies(web, split_headers):
     ).json() == {
         "authenticated": False,
         "cookie_received": True,
+        "user": None,
     }
     assert (
         await c.get(
@@ -180,12 +190,16 @@ async def test_login_rate_limit_survives_requests(web):
     for _ in range(5):
         assert (
             await c.post(
-                "/api/login", headers={"Origin": "https://coach.test"}, json={"password": "wrong"}
+                "/api/login",
+                headers={"Origin": "https://coach.test"},
+                json={"email": "admin@coach.test", "password": "wrong"},
             )
         ).status_code == 401
     assert (
         await c.post(
-            "/api/login", headers={"Origin": "https://coach.test"}, json={"password": "wrong"}
+            "/api/login",
+            headers={"Origin": "https://coach.test"},
+            json={"email": "admin@coach.test", "password": "wrong"},
         )
     ).status_code == 429
 
