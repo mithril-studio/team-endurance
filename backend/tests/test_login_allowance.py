@@ -9,7 +9,7 @@ async def test_successful_logins_do_not_exhaust_password_failure_allowance(web):
         response = await client.post(
             "/api/login",
             headers={"Origin": "https://coach.test"},
-            json={"password": "correct-password"},
+            json={"email": "admin@coach.test", "password": "correct-password"},
         )
         assert response.status_code == 200
 
@@ -19,13 +19,15 @@ async def test_successful_login_resets_prior_failures(web):
     for _ in range(2):
         for _ in range(4):
             response = await client.post(
-                "/api/login", headers={"Origin": "https://coach.test"}, json={"password": "wrong"}
+                "/api/login",
+                headers={"Origin": "https://coach.test"},
+                json={"email": "admin@coach.test", "password": "wrong"},
             )
             assert response.status_code == 401
         response = await client.post(
             "/api/login",
             headers={"Origin": "https://coach.test"},
-            json={"password": "correct-password"},
+            json={"email": "admin@coach.test", "password": "correct-password"},
         )
         assert response.status_code == 200
 
@@ -35,7 +37,9 @@ async def test_concurrent_failures_are_limited_and_expiry_allows_login(web, stor
     responses = await asyncio.gather(
         *[
             client.post(
-                "/api/login", headers={"Origin": "https://coach.test"}, json={"password": "wrong"}
+                "/api/login",
+                headers={"Origin": "https://coach.test"},
+                json={"email": "admin@coach.test", "password": "wrong"},
             )
             for _ in range(8)
         ]
@@ -44,7 +48,7 @@ async def test_concurrent_failures_are_limited_and_expiry_allows_login(web, stor
     blocked = await client.post(
         "/api/login",
         headers={"Origin": "https://coach.test"},
-        json={"password": "correct-password"},
+        json={"email": "admin@coach.test", "password": "correct-password"},
     )
     assert blocked.status_code == 429
     assert 1 <= int(blocked.headers["retry-after"]) <= 900
@@ -56,6 +60,6 @@ async def test_concurrent_failures_are_limited_and_expiry_allows_login(web, stor
         await client.post(
             "/api/login",
             headers={"Origin": "https://coach.test"},
-            json={"password": "correct-password"},
+            json={"email": "admin@coach.test", "password": "correct-password"},
         )
     ).status_code == 200

@@ -28,7 +28,9 @@ def session(**kwargs):
 async def login(client):
     client.headers["Origin"] = "https://coach.test"
     assert (
-        await client.post("/api/login", json={"password": "correct-password"})
+        await client.post(
+            "/api/login", json={"email": "admin@coach.test", "password": "correct-password"}
+        )
     ).status_code == 200
 
 

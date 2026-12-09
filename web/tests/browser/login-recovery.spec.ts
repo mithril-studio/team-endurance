@@ -31,6 +31,7 @@ for (const method of ["button", "Enter"] as const) {
     await page.goto("/");
     const input = page.getByLabel("Workspace password");
     await expect(input).toBeVisible();
+    await page.getByLabel("Email").fill("athlete@example.com");
     // Password managers can update the native field without notifying React.
     await input.evaluate((el: HTMLInputElement) => {
       Object.getOwnPropertyDescriptor(
@@ -74,6 +75,7 @@ for (const cookieReceived of [undefined, false, true]) {
     });
     await page.goto("/");
     const input = page.getByLabel("Workspace password");
+    await page.getByLabel("Email").fill("athlete@example.com");
     await input.fill("test-password");
     await page.getByRole("button", { name: "Enter your workspace" }).click();
     await expect(page.locator(".error-notice[role=alert]")).toContainText(

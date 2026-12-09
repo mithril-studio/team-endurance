@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { api, errorMessage } from "@/lib/api";
 import {
   normalizeDashboard,
@@ -53,6 +54,8 @@ export function Workspace({ children, theme, sidebarOpen }: WorkspaceProps) {
     "checking",
   );
   const [authError, setAuthError] = useState("");
+  const pathname = usePathname();
+  const router = useRouter();
   const [data, setData] = useState<Dashboard | null>(null);
   const [loading, setLoading] = useState(false);
   const [syncing, setSyncing] = useState(false);
@@ -180,6 +183,10 @@ export function Workspace({ children, theme, sidebarOpen }: WorkspaceProps) {
     };
   }, [checkSession]);
   useEffect(() => {
+    // A signed-in user has no use for the sign-up page.
+    if (auth === "in" && pathname === "/signup") router.replace("/");
+  }, [auth, pathname, router]);
+  useEffect(() => {
     if (auth === "in") void refresh();
   }, [auth, refresh]);
   if (auth === "checking")
@@ -196,7 +203,13 @@ export function Workspace({ children, theme, sidebarOpen }: WorkspaceProps) {
         <ErrorNotice message={authError} retry={() => void checkSession()} />
       </div>
     );
-  if (auth === "out") return <Login onLogin={checkSession} />;
+  if (auth === "out")
+    return (
+      <Login
+        onLogin={checkSession}
+        mode={pathname === "/signup" ? "signup" : "login"}
+      />
+    );
   return (
     <TrainingContext.Provider
       value={{ data, loading, error, syncing, refresh, runCurve, now }}

@@ -141,8 +141,26 @@ class ZonesInput(StrictModel):
         return self
 
 
+Email = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True,
+        to_lower=True,
+        max_length=254,
+        pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$",
+    ),
+]
+
+
 class LoginInput(StrictModel):
+    email: Email
     password: Annotated[str, Field(min_length=1, max_length=1024)]
+
+
+class SignupInput(StrictModel):
+    email: Email
+    password: Annotated[str, Field(min_length=12, max_length=1024)]
+    invite_code: Annotated[str, Field(min_length=1, max_length=1024)]
 
 
 ConversationId = Annotated[str, StringConstraints(pattern=r"^(web|web:[a-f0-9]{32})$")]
